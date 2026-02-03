@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>سيد الأجواء الخافتة - لزوجي عزيز</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body { touch-action: none; overflow: hidden; } /* يمنع تحريك الصفحة */
+        .light-glow { box-shadow: 0 0 30px 10px rgba(253, 224, 71, 0.6); }
+        .game-canvas { width: 600px; height: 400px; position: relative; overflow: hidden; }
+        .pixel-bg { background-image: radial-gradient(circle, #475569 1px, transparent 1px); background-size: 20px 20px; }
+    </style>
+</head>
+<body class="bg-slate-950 text-white min-h-screen flex flex-col items-center justify-center p-4">
+
+    <div id="darknessOverlay" class="fixed inset-0 pointer-events-none transition-opacity duration-700 z-10 bg-black opacity-0"></div>
+
+    <header class="mb-4 text-center z-20">
+        <h1 class="text-3xl font-bold text-yellow-500">سيد الأجواء الخافتة 👨‍🦲💡</h1>
+        <p class="text-slate-400 text-sm mt-1">المهمة: طفِّ اللمبات يا عزيز قبل ما تمسكك إلهام!</p>
+    </header>
+
+    <div id="gameContainer" class="game-canvas bg-slate-900 rounded-lg border-4 border-slate-700 shadow-2xl z-20">
+        <div class="absolute inset-0 pixel-bg opacity-10"></div>
+        
+        <div id="lightsLayer"></div>
+
+        <div id="player" class="absolute transition-all duration-75 z-30 flex flex-col items-center" style="left: 300px; top: 200px;">
+            <div class="w-8 h-8 bg-orange-200 rounded-full border-2 border-orange-300 relative">
+                <div class="absolute top-3 left-1.5 w-1 h-1 bg-black rounded-full"></div>
+                <div class="absolute top-3 right-1.5 w-1 h-1 bg-black rounded-full"></div>
+                <div class="absolute bottom-1.5 left-2 w-4 h-0.5 bg-black/20 rounded-full"></div>
+            </div>
+            <div class="w-6 h-8 bg-blue-600 rounded-t-lg -mt-1 shadow-md"></div>
+        </div>
+
+        <div id="npc" class="absolute transition-all duration-100 z-30 flex flex-col items-center" style="left: 50px; top: 50px;">
+            <div class="w-8 h-8 bg-pink-200 rounded-full border-2 border-pink-300 relative overflow-hidden">
+                <div class="absolute top-0 w-full h-3 bg-black"></div> <div class="absolute top-4 left-1.5 w-1 h-1 bg-black rounded-full"></div>
+                <div class="absolute top-4 right-1.5 w-1 h-1 bg-black rounded-full"></div>
+            </div>
+            <div class="w-6 h-8 bg-purple-400 rounded-t-lg -mt-1 shadow-md"></div>
+        </div>
+    </div>
+
+    <div class="mt-6 bg-slate-100 text-slate-900 p-4 rounded-2xl relative max-w-md z-20 border-b-4 border-slate-300">
+        <p id="thoughtText" class="text-md font-bold text-center italic">"أبغى هدوء.. طفوا اللمبات!"</p>
+    </div>
+
+    <div class="mt-4 flex gap-4 text-slate-500 text-xs z-20">
+        <span>⬅️➡️ للتحرك</span>
+        <span class="font-bold text-white bg-slate-800 px-2 py-0.5 rounded">Space لإطفاء النور</span>
+    </div>
+
+    <div id="startScreen" class="absolute inset-0 bg-black/90 flex items-center justify-center z-50">
+        <div class="bg-slate-900 p-8 rounded-3xl border-4 border-yellow-500 text-center max-w-xs">
+            <h2 class="text-2xl font-bold mb-4 text-yellow-500">جاهز يا باش مهندس؟</h2>
+            <p class="mb-6 text-slate-300 text-sm">إلهام تحب النور، وأنت تحب الروقان.. طفِّ كل اللمبات بالمسطرة (Space) واهرب منها!</p>
+            <button onclick="startGame()" class="bg-yellow-500 text-slate-900 font-bold py-3 px-10 rounded-full hover:scale-105 active:scale-95 transition-all">ابدأ المهمة</button>
+        </div>
+    </div>
+
+    <div id="winScreen" class="hidden absolute inset-0 bg-black/95 flex items-center justify-center z-50 p-6">
+        <div class="bg-slate-900 p-8 rounded-3xl border-4 border-pink-500 text-center max-w-md">
+            <div class="text-5xl mb-4">❤️</div>
+            <h2 class="text-2xl font-bold mb-4 text-pink-500">تم تحقيق الروقان التام!</h2>
+            <p class="mb-6 text-white leading-relaxed italic">
+                "كل سنه احبك اكثر وكل سنه ونت حبيبي وتؤام روحي ، يا احلا سنين عمري ويا اجمل ايامي معاك الله يحميك لنا ويخليك لنا كل العمر" <br>
+                <span class="text-pink-400 font-bold block mt-2">2026</span>
+            </p>
+            <button onclick="location.reload()" class="bg-pink-500 text-white font-bold py-2 px-6 rounded-full">العب مرة ثانية</button>
+        </div>
+    </div>
+
+    <script>
+        let player = { x: 300, y: 200 };
+        let npc = { x: 50, y: 50, speed: 1.8 };
+        let lights = [
+            { id: 1, x: 100, y: 100, on: true },
+            { id: 2, x: 500, y: 100, on: true },
+            { id: 3, x: 300, y: 350, on: true },
+            { id: 4, x: 100, y: 300, on: true },
+            { id: 5, x: 500, y: 300, on: true }
+        ];
+        let gameRunning = false;
+
+        function startGame() {
+            document.getElementById('startScreen').style.display = 'none';
+            gameRunning = true;
+            renderLights();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function renderLights() {
+            const layer = document.getElementById('lightsLayer');
+            layer.innerHTML = '';
+            let offCount = 0;
+            lights.forEach(l => {
+                if (!l.on) offCount++;
+                const div = document.createElement('div');
+                div.className = `absolute rounded-full transition-all duration-300 ${l.on ? 'bg-yellow-200 light-glow w-12 h-12' : 'bg-slate-800 w-4 h-4 opacity-40'}`;
+                div.style.left = l.x + 'px';
+                div.style.top = l.y + 'px';
+                div.style.transform = 'translate(-50%, -50%)';
+                if(l.on) div.innerHTML = '<i class="fas fa-lightbulb text-yellow-600 text-xs flex justify-center mt-3 animate-pulse"></i>';
+                layer.appendChild(div);
+            });
+            
+            document.getElementById('darknessOverlay').style.opacity = (offCount / lights.length) * 0.8;
+
+            if(offCount === lights.length) {
+                gameRunning = false;
+                document.getElementById('winScreen').classList.remove('hidden');
+            }
+        }
+
+        // معالجة الضغط على المفاتيح (تم تحسينه لزر Space)
+        window.addEventListener('keydown', (e) => {
+            if(!gameRunning) return;
+            
+            // منع الصفحة من التحرك عند ضغط الأسهم أو المسطرة
+            if(["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
+                e.preventDefault();
+            }
+
+            const step = 20;
+            if(e.code === 'ArrowUp') player.y = Math.max(20, player.y - step);
+            if(e.code === 'ArrowDown') player.y = Math.min(380, player.y + step);
+            if(e.code === 'ArrowLeft') player.x = Math.max(20, player.x - step);
+            if(e.code === 'ArrowRight') player.x = Math.min(580, player.x + step);
+            
+            // منطق زر المسطرة Space لإطفاء النور
+            if(e.code === 'Space') {
+                let lightToggled = false;
+                lights.forEach(l => {
+                    const dist = Math.hypot(l.x - player.x, l.y - player.y);
+                    if(dist < 60) { // تم زيادة المسافة ليسهل الإطفاء
+                        if(l.on) {
+                            l.on = false;
+                            lightToggled = true;
+                        }
+                    }
+                });
+                if(lightToggled) {
+                    document.getElementById('thoughtText').innerText = "عاش يا بطل.. طفِّ اللي بعده!";
+                    renderLights();
+                }
+            }
+
+            document.getElementById('player').style.left = player.x + 'px';
+            document.getElementById('player').style.top = player.y + 'px';
+        });
+
+        function gameLoop() {
+            if(!gameRunning) return;
+
+            // ذكاء إلهام: تلاحق أقرب لمبة مطفأة
+            let target = lights.find(l => !l.on);
+            if(target) {
+                const dx = target.x - npc.x;
+                const dy = target.y - npc.y;
+                const dist = Math.hypot(dx, dy);
+                if(dist > 5) {
+                    npc.x += (dx / dist) * npc.speed;
+                    npc.y += (dy / dist) * npc.speed;
+                } else {
+                    target.on = true; // إلهام تشغل النور
+                    document.getElementById('thoughtText').innerText = "إلهام فتحت النور! ارجع طفيه!";
+                    renderLights();
+                }
+            }
+
+            document.getElementById('npc').style.left = npc.x + 'px';
+            document.getElementById('npc').style.top = npc.y + 'px';
+
+            // إذا مسكت إلهام عزيز
+            if(Math.hypot(player.x - npc.x, player.y - npc.y) < 30) {
+                gameRunning = false;
+                alert("مسكتك إلهام! " + " (إلهام: ليش طافي النور يا عبد العزيز؟!) ");
+                location.reload();
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+    </script>
+</body>
+</html>
